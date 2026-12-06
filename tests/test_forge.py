@@ -632,6 +632,66 @@ def test_g_gate_accepts_visual_review_bound_to_current_outputs(tmp_path):
     assert result["passed"], result
 
 
+def reviewed_figure_sources(tmp_path):
+    work = g_workspace_with_figure(tmp_path, {
+        "source": "04-manuscript/fig-method.svg", "format": "svg",
+        "objects": [{"object_id": "input", "kind": "node"}],
+    })
+    manifest = work / "04-manuscript" / "figure-manifest.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    rel = data["figures"][0]["source_data"][0]
+    source = work / rel
+    dump(source, {"synthetic_result": 1})
+    data["figures"][0]["visual_review"]["source_data_sha256"] = {
+        rel: forge.sha256(source),
+    }
+    dump(manifest, data)
+    return work, manifest, data, rel
+
+
+def test_g_gate_rejects_visual_review_after_source_data_changes(tmp_path):
+    work, _, data, rel = reviewed_figure_sources(tmp_path)
+    result = forge.evaluate(work, "G")
+    assert result["passed"], result
+    dump(work / rel, {"synthetic_result": 2})
+
+    result = forge.evaluate(work, "G")
+    assert not result["passed"], result
+    assert any("source_data" in error and "changed after visual review" in error
+               for error in result["errors"])
+    output = data["figures"][0]["outputs"][0]
+    assert forge.sha256(work / output) == data["figures"][0]["visual_review"]["output_sha256"][output]
+
+
+def test_g_gate_rejects_incomplete_or_invalid_source_data_bindings(tmp_path):
+    work, manifest, data, rel = reviewed_figure_sources(tmp_path)
+    review = data["figures"][0]["visual_review"]
+    recorded = review["source_data_sha256"]
+    for bad in (None, {}, {**recorded, "undeclared.json": "a" * 64}, {rel: "not-a-digest"}):
+        review["source_data_sha256"] = bad
+        dump(manifest, data)
+        result = forge.evaluate(work, "G")
+        assert not result["passed"], result
+        assert any("source_data" in error for error in result["errors"])
+
+
+def test_g_gate_rejects_missing_reviewed_source_data(tmp_path):
+    work, _, _, rel = reviewed_figure_sources(tmp_path)
+    (work / rel).unlink()
+    result = forge.evaluate(work, "G")
+    assert not result["passed"], result
+    assert any("source_data" in error and "missing" in error for error in result["errors"])
+
+
+def test_g_gate_warns_for_legacy_unbound_source_data(tmp_path):
+    work, manifest, data, _ = reviewed_figure_sources(tmp_path)
+    del data["figures"][0]["visual_review"]["source_data_sha256"]
+    dump(manifest, data)
+    result = forge.evaluate(work, "G")
+    assert result["passed"], result
+    assert any("source_data_sha256" in warning for warning in result["warnings"])
+
+
 def test_g_gate_accepts_editable_schematic_with_stable_object_ids(tmp_path):
     work = g_workspace_with_figure(tmp_path, {
         "source": "04-manuscript/fig-method.svg", "format": "svg",

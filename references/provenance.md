@@ -375,3 +375,21 @@ S1–S8、零静默损失和四种顶层状态均未改变。
 不解析任意 LaTeX 宏，不重链接、重画、改写图件或扩大文件读取权限；现有模板、旧阶段、
 FORGE × TRACE、事实边界和人工渲染审查不变。未复制第三方工具、提示词、素材或测试，
 没有引入依赖、调用第三方脚本或外部服务。
+
+## 2026-12-06 图件审阅源数据版本复核
+
+静态读取并锁定以下两个候选的根 MIT 许可证、入口、相关实现及测试；星数来自对应 GitHub
+仓库页面的精确 `stargazerCount`，均只用于发现，不代表质量。未执行第三方脚本、安装器、hooks
+或服务，也未复制代码、提示词、协议、图件、案例或测试。
+
+| 来源 | 锁定提交 | 星数与时间（Asia/Shanghai） | 概念边界 |
+|---|---|---|---|
+| [olajidehammed/research-reproducibility-template](https://github.com/olajidehammed/research-reproducibility-template/tree/58904e2e2e0ef3ced8acf106e0b64efe479e8c08) | `58904e2e2e0ef3ced8acf106e0b64efe479e8c08` / MIT | 0★，10:17:48 | `run_study.py`、`verify_manifest.py` 与 `tests/test_research.py`：输入和输出分别登记字节摘要并校验完整所声明路径。只采纳此抽象机制，不复用固定文件列表、分析方法、SciPy 或报告生成。 |
+| [overact/research-console](https://github.com/overact/research-console/tree/1c4730716b99eebc7a0bffe13aed069e00cfa88c) | `1c4730716b99eebc7a0bffe13aed069e00cfa88c` / MIT | 0★，10:17:49 | `src/research_console/core/figures.py` 与 `tests/test_figures.py`：图件版本绑定审阅证据，核验失败不能沿用旧裁决。只比较版本失效原则，不引入其 CLI、存储、独立状态系统或依赖。 |
+
+本仓旧 Gate G 会在源结果改变、图件输出保持不变时继续通过；也不会检查声称存在的源数据
+摘要。本轮先用四个失败回归复现，再独立复用本仓现有 `inside`、`sha256` 和 `is_sha256`
+检查可选的 `visual_review.source_data_sha256` 完整对应与当前文件内容。兼容旧清单的同时明确
+标记未绑定版本；不自动刷新摘要、重绘或确认主张，不替代结果变化后的回退与人工复核。保护
+数模成果转 SCI 定位、FORGE × TRACE、证据和主张上限、模型再验证、引用双检、S1–S8、零静默
+损失及四种顶层状态。未新增依赖或修改 SKILL.md。

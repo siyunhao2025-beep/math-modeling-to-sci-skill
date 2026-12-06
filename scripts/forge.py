@@ -638,6 +638,36 @@ def gate_r(root: Path) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def check_reviewed_sources(
+        root: Path, fig: dict, review: dict, errors: list[str], warnings: list[str]) -> None:
+    label = f"figure {fig.get('figure_id')!r}"
+    if "source_data_sha256" not in review:
+        warnings.append(f"{label} lacks source_data_sha256; reviewed source versions are unverified")
+        return
+    sources = fig.get("source_data")
+    hashes = review["source_data_sha256"]
+    if (not isinstance(sources, list) or not sources
+            or any(not isinstance(rel, str) or not rel.strip() for rel in sources)):
+        errors.append(f"{label} source_data_sha256 requires a nonempty list of local source_data paths")
+        return
+    if not isinstance(hashes, dict) or set(hashes) != set(sources):
+        errors.append(f"{label} source_data_sha256 must cover exactly the declared source_data paths")
+        return
+    for rel in dict.fromkeys(sources):
+        path = root / rel
+        try:
+            if Path(rel).anchor or not inside(root, path) or not path.is_file():
+                errors.append(f"{label} source_data missing, non-relative or outside workspace: {rel}")
+                continue
+            expected = hashes[rel]
+            if not is_sha256(expected):
+                errors.append(f"{label} source_data {rel!r} lacks a lowercase SHA-256 from the review")
+            elif expected != sha256(path):
+                errors.append(f"{label} source_data {rel!r} changed after visual review")
+        except (OSError, ValueError, RuntimeError):
+            errors.append(f"{label} source_data {rel!r} could not be verified")
+
+
 def gate_g(root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -754,6 +784,7 @@ def gate_g(root: Path) -> tuple[list[str], list[str]]:
                 f"figure {fig.get('figure_id')!r} visual_review has hashes for undeclared outputs: "
                 + ", ".join(extras)
             )
+        check_reviewed_sources(root, fig, review, errors, warnings)
 
     citations = load_required(root, "04-manuscript/citation-audit.json", errors)
     if citations.get("complete") is not True:
