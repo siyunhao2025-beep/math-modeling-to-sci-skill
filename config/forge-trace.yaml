@@ -27,6 +27,7 @@ phases:
     directory: 03-revalidation
     requires:
       - 03-revalidation/validation-plan.json
+      - 03-revalidation/run-log.json
       - 03-revalidation/validation-results.json
   G:
     name: Grounding

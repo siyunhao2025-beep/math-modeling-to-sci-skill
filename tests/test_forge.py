@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("forge_cli", ROOT / "scripts" / "forge.py")
@@ -212,9 +214,70 @@ def test_high_risk_claim_needs_two_validation_routes(tmp_path):
         "runs": [{"run_id": "r1", "executed": True, "result_locator": "results/r1.csv"}],
         "unresolved_blockers": [],
     })
+    dump(work / "03-revalidation" / "run-log.json", {"runs": [{"run_id": "r1"}]})
     result = forge.evaluate(work, "R")
     assert not result["passed"]
     assert any("at least 2" in item for item in result["errors"])
+
+
+@pytest.mark.parametrize(("case", "expected"), [
+    ("valid", None),
+    ("missing_log", "missing: 03-revalidation/run-log.json"),
+    ("unlogged", "not recorded in run-log.json"),
+    ("duplicate_log", "run-log.json: duplicate run_id"),
+    ("duplicate_result", "validation-results.json: duplicate run_id"),
+    ("invalid_log_row", "run-log.json: run 1 must be an object"),
+    ("invalid_result_id", "validation-results.json: run 1 needs a nonempty string run_id"),
+    ("invalid_result_row", "validation-results.json: run 1 must be an object"),
+    ("invalid_results", "validation-results.json: runs must be an array"),
+    ("invalid_log", "run-log.json: runs must be an array"),
+    ("blank_locator", "needs executed=true and a nonempty result_locator"),
+])
+def test_r_gate_requires_unambiguous_run_records(tmp_path, case, expected):
+    work = init_workspace(tmp_path)
+    directory = work / "03-revalidation"
+    dump(directory / "validation-plan.json", {
+        "complete": True,
+        "claims": [{"claim_id": "C1", "risk": "low", "tests": [
+            {"method": "baseline", "evidence_type": "comparison"},
+        ]}],
+    })
+    log = {"runs": [{"run_id": "r1", "status": "completed"},
+                    {"run_id": "failed-attempt", "status": "failed"}]}
+    results = {"complete": True, "baseline_status": "compared",
+               "unresolved_blockers": [], "runs": [
+                   {"run_id": "r1", "executed": True, "result_locator": "results/r1.csv"},
+               ]}
+    if case == "missing_log":
+        (directory / "run-log.json").unlink()
+    else:
+        if case == "unlogged":
+            log["runs"] = [{"run_id": "another-run"}]
+        elif case == "duplicate_log":
+            log["runs"].append({"run_id": "r1"})
+        elif case == "invalid_log_row":
+            log["runs"][0] = None
+        elif case == "invalid_log":
+            log["runs"] = {"r1": {"run_id": "r1"}}
+        dump(directory / "run-log.json", log)
+    if case == "duplicate_result":
+        results["runs"].append(dict(results["runs"][0]))
+    elif case == "invalid_result_id":
+        results["runs"][0]["run_id"] = 1
+    elif case == "invalid_result_row":
+        results["runs"][0] = None
+    elif case == "invalid_results":
+        results["runs"] = {"r1": results["runs"][0]}
+    elif case == "blank_locator":
+        results["runs"][0]["result_locator"] = " "
+    dump(directory / "validation-results.json", results)
+
+    result = forge.evaluate(work, "R")
+    if expected is None:
+        assert result["passed"], result["errors"]
+    else:
+        assert not result["passed"], case
+        assert any(expected in error for error in result["errors"]), result["errors"]
 
 
 def test_impact_propagates_downstream_without_deleting_artifacts(tmp_path):

@@ -595,6 +595,27 @@ def gate_o(root: Path) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def index_validation_runs(data: dict, label: str, errors: list[str]) -> dict[str, dict]:
+    rows = data.get("runs")
+    if not isinstance(rows, list):
+        errors.append(f"{label}: runs must be an array")
+        return {}
+    indexed: dict[str, dict] = {}
+    for index, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            errors.append(f"{label}: run {index} must be an object")
+            continue
+        run_id = row.get("run_id")
+        if not isinstance(run_id, str) or not run_id.strip():
+            errors.append(f"{label}: run {index} needs a nonempty string run_id")
+            continue
+        if run_id in indexed:
+            errors.append(f"{label}: duplicate run_id {run_id!r}")
+            continue
+        indexed[run_id] = row
+    return indexed
+
+
 def gate_r(root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -626,12 +647,17 @@ def gate_r(root: Path) -> tuple[list[str], list[str]]:
         errors.append("baseline_status must be compared or not_applicable_with_reason")
     if baseline == "not_applicable_with_reason" and not results.get("baseline_reason"):
         errors.append("baseline_reason is required when baseline is not applicable")
-    runs = results.get("runs") or []
+    run_log = load_required(root, "03-revalidation/run-log.json", errors)
+    logged_runs = index_validation_runs(run_log, "run-log.json", errors)
+    runs = index_validation_runs(results, "validation-results.json", errors)
     if not runs:
         errors.append("validation results contain no executed runs")
-    for run in runs:
-        if not run.get("run_id") or run.get("executed") is not True or not run.get("result_locator"):
-            errors.append("each validation run needs run_id, executed=true and result_locator")
+    for run_id, run in runs.items():
+        locator = run.get("result_locator")
+        if run.get("executed") is not True or not isinstance(locator, str) or not locator.strip():
+            errors.append(f"validation run {run_id!r} needs executed=true and a nonempty result_locator")
+        if run_id not in logged_runs:
+            errors.append(f"validation run {run_id!r} is not recorded in run-log.json")
     blockers = results.get("unresolved_blockers") or []
     if blockers:
         errors.append(f"unresolved validation blockers: {len(blockers)}")

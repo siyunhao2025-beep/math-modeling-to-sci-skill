@@ -393,3 +393,18 @@ FORGE × TRACE、事实边界和人工渲染审查不变。未复制第三方工
 标记未绑定版本；不自动刷新摘要、重绘或确认主张，不替代结果变化后的回退与人工复核。保护
 数模成果转 SCI 定位、FORGE × TRACE、证据和主张上限、模型再验证、引用双检、S1–S8、零静默
 损失及四种顶层状态。未新增依赖或修改 SKILL.md。
+
+## 2026-12-09 模型再验证结果的运行编号回查
+
+技术参考：[sleepyyancy/build-reproducible-research-tests@628048645bdc34587c5cdb7ebee0bf889282d986](https://github.com/sleepyyancy/build-reproducible-research-tests/tree/628048645bdc34587c5cdb7ebee0bf889282d986)。
+锁定树根 LICENSE 为 MIT，2026-12-09 12:49:57（Asia/Shanghai）GitHub REST 单点快照为 0★。
+已静态核对主 Skill、`workflow-and-gates.md`、`provenance-and-artifacts.md`、
+`verification-and-acceptance.md` 及工作区校验脚本和随仓示例记录；未执行其脚本或安装器。
+只参考“结果须回查运行记录、身份歧义和缺失显式失败、结构验证与科学判断分开”的原则。
+
+本仓既有 Gate R 原来只检查结果条目的执行标记和定位，没有读取初始化时已经生成的运行日志。
+先以本仓自编的合成工件复现缺失日志、未知或重复编号及无效记录，再独立在既有 `forge.py`
+检查两份工件的编号唯一性与引用对应。只使用现有字段、标准库和状态；不引入第三方工作区格式、
+模板、代码、数据、提示词或新依赖，不限制未被结果引用的失败运行。编号对应不能证明实际运行、
+数据真实性或科学有效性；定位内容及模型证据仍按原再验证矩阵和人工复核要求审查。
+数模成果转 SCI 定位、FORGE × TRACE、主张上限、引用双检、S1–S8、零静默损失及四种顶层状态不变。
