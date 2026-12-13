@@ -408,3 +408,19 @@ FORGE × TRACE、事实边界和人工渲染审查不变。未复制第三方工
 模板、代码、数据、提示词或新依赖，不限制未被结果引用的失败运行。编号对应不能证明实际运行、
 数据真实性或科学有效性；定位内容及模型证据仍按原再验证矩阵和人工复核要求审查。
 数模成果转 SCI 定位、FORGE × TRACE、主张上限、引用双检、S1–S8、零静默损失及四种顶层状态不变。
+
+## 2026-12-13 图件—主张编号的引用完整性
+
+技术参考：[cloudwallker/paper-figure-workflow-skill@a9a6820edd442d5190071be7e014ec4e2a8c333e](https://github.com/cloudwallker/paper-figure-workflow-skill/tree/a9a6820edd442d5190071be7e014ec4e2a8c333e)。
+根与技能目录的 LICENSE 均为 MIT；2026-12-13 10:18:41（Asia/Shanghai）公开 GitHub REST
+单点为 1★。静态核对主 SKILL、`references/provenance.md`、`references/delivery-and-review.md`、
+`paperfigure/provenance.py`、验证器和相关测试。上游按稳定 ID 检查未知或重复的图件与主张
+引用，结构通过不代表科学支持。
+
+本仓先用合成工件复现：旧 Gate G 对实际不存在的 `claim_id`、无效关系列表及重复编号可能
+错误放行，坏记录还可能导致异常。只参考显式引用应回查当前账本的原则，在既有 `forge.py`
+内独立核验两个清单的字符串 ID 与引用关系并报告缺失/歧义；保留现有字段、图件豁免、视觉
+审阅及来源哈希规则。未引入上游项目格式、ID 命名正则、递归图件管理、渲染器、模型服务、
+代码、提示词、模板、素材或测试，未执行其安装器、脚本、hooks 或外部服务，不增依赖。
+编号关联正确不证明图件支持主张或研究结果有效；原数模成果转 SCI 定位、FORGE × TRACE、
+模型再验证、主张上限、引用双检、旧 S1–S8、零静默损失及四顶层状态不变。

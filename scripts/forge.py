@@ -700,11 +700,24 @@ def gate_g(root: Path) -> tuple[list[str], list[str]]:
     claims = load_required(root, "04-manuscript/claim-map.json", errors)
     if claims.get("complete") is not True:
         errors.append("claim map is not marked complete")
-    items = claims.get("claims") or []
+    items = claims.get("claims")
+    if not isinstance(items, list):
+        errors.append("claim map claims must be a list")
+        items = []
     if not items:
         errors.append("claim map contains no claims")
-    for item in items:
+    claim_ids: set[str] = set()
+    for index, item in enumerate(items, 1):
+        if not isinstance(item, dict):
+            errors.append(f"claim map claims row {index} must be an object")
+            continue
         claim_id = item.get("claim_id")
+        if not isinstance(claim_id, str) or not claim_id.strip():
+            errors.append(f"claim map claims row {index} needs a nonempty string claim_id")
+        elif claim_id in claim_ids:
+            errors.append(f"duplicate claim_id {claim_id!r} in claim map")
+        else:
+            claim_ids.add(claim_id)
         if not item.get("claim_id") or not item.get("text") or not item.get("evidence_ids"):
             errors.append("every claim needs claim_id, text and evidence_ids")
         if item.get("risk") == "high" and item.get("status") != "SUPPORTED":
@@ -744,10 +757,33 @@ def gate_g(root: Path) -> tuple[list[str], list[str]]:
     figures = load_required(root, "04-manuscript/figure-manifest.json", errors)
     if figures.get("complete") is not True:
         errors.append("figure manifest is not marked complete")
-    figure_items = figures.get("figures") or []
+    figure_items = figures.get("figures")
+    if figure_items is None:
+        figure_items = []
+    elif not isinstance(figure_items, list):
+        errors.append("figure manifest figures must be a list")
+        figure_items = []
     if not figure_items and not figures.get("waiver_reason"):
         errors.append("no figures declared and no waiver_reason supplied")
-    for fig in figure_items:
+    figure_ids: set[str] = set()
+    for index, fig in enumerate(figure_items, 1):
+        if not isinstance(fig, dict):
+            errors.append(f"figure manifest figures row {index} must be an object")
+            continue
+        figure_id = fig.get("figure_id")
+        if not isinstance(figure_id, str) or not figure_id.strip():
+            errors.append(f"figure manifest figures row {index} needs a nonempty string figure_id")
+        elif figure_id in figure_ids:
+            errors.append(f"duplicate figure_id {figure_id!r} in figure manifest")
+        else:
+            figure_ids.add(figure_id)
+        links = fig.get("claim_ids")
+        if (not isinstance(links, list) or not links
+                or any(not isinstance(link, str) or not link.strip() for link in links)):
+            errors.append(f"figure {figure_id!r} claim_ids must be a nonempty list of claim ID strings")
+        else:
+            for unknown in sorted(set(links) - claim_ids):
+                errors.append(f"figure {figure_id!r} references unknown claim_id {unknown!r}")
         if not fig.get("figure_id") or not fig.get("claim_ids") or not fig.get("source_data"):
             errors.append("each figure needs figure_id, claim_ids and source_data")
         check_editable_artifact(root, fig, errors, warnings)

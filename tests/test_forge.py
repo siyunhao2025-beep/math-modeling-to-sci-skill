@@ -755,6 +755,63 @@ def test_g_gate_warns_for_legacy_unbound_source_data(tmp_path):
     assert any("source_data_sha256" in warning for warning in result["warnings"])
 
 
+@pytest.mark.parametrize("links,expected", [
+    (["C-missing"], "unknown claim_id"),
+    (["C1", "C-missing"], "unknown claim_id"),
+    ("C1", "claim_ids"),
+    (["C1", None], "claim_ids"),
+])
+def test_g_gate_rejects_invalid_figure_claim_links(tmp_path, links, expected):
+    work, manifest, data, _ = reviewed_figure_sources(tmp_path)
+    assert forge.evaluate(work, "G")["passed"]
+    data["figures"][0]["claim_ids"] = links
+    dump(manifest, data)
+    result = forge.evaluate(work, "G")
+    assert not result["passed"], result
+    assert any("F1" in error and expected in error for error in result["errors"])
+
+
+@pytest.mark.parametrize("kind,id_field,expected", [
+    ("claims", "claim_id", "duplicate claim_id"),
+    ("figures", "figure_id", "duplicate figure_id"),
+])
+def test_g_gate_rejects_ambiguous_claim_and_figure_ids(tmp_path, kind, id_field, expected):
+    work, manifest, data, _ = reviewed_figure_sources(tmp_path)
+    assert forge.evaluate(work, "G")["passed"]
+    path = work / "04-manuscript" / "claim-map.json" if kind == "claims" else manifest
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    duplicate = dict(payload[kind][0])
+    payload[kind].append(duplicate)
+    dump(path, payload)
+    result = forge.evaluate(work, "G")
+    assert not result["passed"], result
+    assert any(expected in error and duplicate[id_field] in error for error in result["errors"])
+
+
+@pytest.mark.parametrize("kind", ["claims", "figures"])
+def test_g_gate_reports_malformed_claim_or_figure_row(tmp_path, kind):
+    work, manifest, _, _ = reviewed_figure_sources(tmp_path)
+    path = work / "04-manuscript" / "claim-map.json" if kind == "claims" else manifest
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload[kind].append(None)
+    dump(path, payload)
+    result = forge.evaluate(work, "G")
+    assert not result["passed"], result
+    assert any(kind in error and "object" in error for error in result["errors"])
+
+
+def test_g_gate_accepts_one_figure_linked_to_multiple_current_claims(tmp_path):
+    work, manifest, data, _ = reviewed_figure_sources(tmp_path)
+    claim_path = work / "04-manuscript" / "claim-map.json"
+    claims = json.loads(claim_path.read_text(encoding="utf-8"))
+    claims["claims"].append({**claims["claims"][0], "claim_id": "C2",
+                              "text": "A second supported claim."})
+    dump(claim_path, claims)
+    data["figures"][0]["claim_ids"] = ["C1", "C2"]
+    dump(manifest, data)
+    assert forge.evaluate(work, "G")["passed"]
+
+
 def test_g_gate_accepts_editable_schematic_with_stable_object_ids(tmp_path):
     work = g_workspace_with_figure(tmp_path, {
         "source": "04-manuscript/fig-method.svg", "format": "svg",
