@@ -424,3 +424,18 @@ FORGE × TRACE、事实边界和人工渲染审查不变。未复制第三方工
 代码、提示词、模板、素材或测试，未执行其安装器、脚本、hooks 或外部服务，不增依赖。
 编号关联正确不证明图件支持主张或研究结果有效；原数模成果转 SCI 定位、FORGE × TRACE、
 模型再验证、主张上限、引用双检、旧 S1–S8、零静默损失及四顶层状态不变。
+
+## 2026-12-14 再验证路线计数与声明完整性
+
+技术参考：[karansinghneu/falsify-first@37436c26dddc4212cefd9bf7b438173e6a9d3f47](https://github.com/karansinghneu/falsify-first/tree/37436c26dddc4212cefd9bf7b438173e6a9d3f47)。
+根 `LICENSE` 为 MIT；2026-12-14 10:14:42（Asia/Shanghai）GitHub REST 单点为 0★。
+静态核对 `skills/falsify-first/SKILL.md`、`AGENTS.md`、`protocol/rules.md`、
+`protocol/claim-status.md`、反证及独立审计阶段、`ffi/checks.py` 和相应测试。
+参考独立验证不能由同一声明的重复充当、登记通过不代表方法正确的原则。
+
+本仓先用合成工件确认旧 Gate R 会把完全重复的路线或无效字段计入最低验证数量，畸形路线
+还可能引发异常。在现有 `forge.py` 独立增加路线对象及必填字符串检查，按完整声明的规范化
+键序列化去重并报告错误，不改变高风险最低两条路线的门槛、原运行编号、结果和失败日志契约。
+未引入上游阶段、状态、命令、代码、提示词、测试、依赖或外部服务，未执行其脚本或安装器。
+此检查不证明科学独立性、实验真实性或支持强度；仍保留数模成果转 SCI 定位、FORGE × TRACE、
+证据和主张上限、模型再验证、引用双检、旧 S1–S8、零静默损失和四顶层状态。

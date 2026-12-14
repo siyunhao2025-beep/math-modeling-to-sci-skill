@@ -220,6 +220,39 @@ def test_high_risk_claim_needs_two_validation_routes(tmp_path):
     assert any("at least 2" in item for item in result["errors"])
 
 
+@pytest.mark.parametrize(("tests", "expected"), [
+    ([{"method": "baseline", "evidence_type": "comparison"},
+      {"evidence_type": "comparison", "method": "baseline"}], "duplicate validation route"),
+    ([{"method": "baseline", "evidence_type": "comparison"},
+      {"method": "sensitivity", "evidence_type": "robustness"}], None),
+    ([{"method": "validation", "evidence_type": "comparison", "dataset": "A"},
+      {"method": "validation", "evidence_type": "comparison", "dataset": "B"}], None),
+    ([{"method": "baseline", "evidence_type": "comparison"},
+      {"method": " ", "evidence_type": "robustness"}], "method/evidence_type"),
+    ([{"method": "baseline", "evidence_type": "comparison"},
+      {"method": ["sensitivity"], "evidence_type": "robustness"}], "method/evidence_type"),
+    ([{"method": "baseline", "evidence_type": "comparison"}, None], "must be an object"),
+    ({"method": "baseline", "evidence_type": "comparison"}, "tests must be an array"),
+])
+def test_r_gate_counts_only_distinct_declared_validation_routes(tmp_path, tests, expected):
+    work = init_workspace(tmp_path)
+    directory = work / "03-revalidation"
+    dump(directory / "validation-plan.json", {"complete": True, "claims": [
+        {"claim_id": "C1", "risk": "high", "tests": tests},
+    ]})
+    dump(directory / "run-log.json", {"runs": [{"run_id": "r1"}]})
+    dump(directory / "validation-results.json", {
+        "complete": True, "baseline_status": "compared", "unresolved_blockers": [],
+        "runs": [{"run_id": "r1", "executed": True, "result_locator": "results/r1.csv"}],
+    })
+    result = forge.evaluate(work, "R")
+    if expected is None:
+        assert result["passed"], result["errors"]
+    else:
+        assert not result["passed"], result
+        assert any(expected in item for item in result["errors"]), result["errors"]
+
+
 @pytest.mark.parametrize(("case", "expected"), [
     ("valid", None),
     ("missing_log", "missing: 03-revalidation/run-log.json"),

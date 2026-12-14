@@ -628,16 +628,29 @@ def gate_r(root: Path) -> tuple[list[str], list[str]]:
     seen: set[str] = set()
     for claim in claims:
         cid = claim.get("claim_id")
-        tests = claim.get("tests") or []
+        tests = claim.get("tests")
         if not cid or cid in seen:
             errors.append(f"validation claim id missing or duplicated: {cid!r}")
         seen.add(cid)
         minimum = 2 if claim.get("risk") == "high" else 1
-        if len(tests) < minimum:
+        if not isinstance(tests, list):
+            errors.append(f"claim {cid!r} tests must be an array")
+            tests = []
+        distinct: set[str] = set()
+        for index, test in enumerate(tests, 1):
+            if not isinstance(test, dict):
+                errors.append(f"claim {cid!r} test {index} must be an object")
+                continue
+            if any(not isinstance(test.get(field), str) or not test[field].strip()
+                   for field in ("method", "evidence_type")):
+                errors.append(f"claim {cid!r} test {index} needs nonempty string method/evidence_type")
+                continue
+            key = json.dumps(test, sort_keys=True, ensure_ascii=False)
+            if key in distinct:
+                errors.append(f"claim {cid!r} has a duplicate validation route at test {index}")
+            distinct.add(key)
+        if len(distinct) < minimum:
             errors.append(f"claim {cid!r} needs at least {minimum} validation route(s)")
-        for test in tests:
-            if not test.get("method") or not test.get("evidence_type"):
-                errors.append(f"claim {cid!r} has a test without method/evidence_type")
 
     results = load_required(root, "03-revalidation/validation-results.json", errors)
     if results.get("complete") is not True:
