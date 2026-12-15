@@ -253,6 +253,57 @@ def test_r_gate_counts_only_distinct_declared_validation_routes(tmp_path, tests,
         assert any(expected in item for item in result["errors"]), result["errors"]
 
 
+@pytest.mark.parametrize(("old_member", "repeated_member", "key"), [
+    (None, None, None),
+    ('"complete": true', '"complete": false, "complete": true', "complete"),
+    ('"evidence_type": "comparison"',
+     '"evidence_type": "", "evidence_type": "comparison"', "evidence_type"),
+    ('"method": "baseline"', '"method": "baseline", "method": "baseline"', "method"),
+])
+def test_gate_rejects_duplicate_json_members_without_rewriting_artifact(
+        tmp_path, old_member, repeated_member, key):
+    work = init_workspace(tmp_path)
+    args = Args()
+    args.workspace = str(work)
+    complete_f(work)
+    args.phase = "F"
+    assert forge.command_gate(args) == 0
+    dump(work / "02-opportunity/research-positioning.json", {
+        "complete": True, "conversion_status": "eligible",
+        "problem": "P", "gap": "G", "approach": "A", "evidence": "E",
+        "contribution": "C", "boundary": "B",
+    })
+    dump(work / "02-opportunity/model-profile.json", {
+        "complete": True, "primary_archetype": "optimization",
+        "assumptions": ["A1"], "risks": ["R1"],
+    })
+    args.phase = "O"
+    assert forge.command_gate(args) == 0
+    directory = work / "03-revalidation"
+    plan = json.dumps({"complete": True, "claims": [{"claim_id": "C1", "risk": "high", "tests": [
+        {"method": "baseline", "evidence_type": "comparison"},
+        {"method": "sensitivity", "evidence_type": "robustness"},
+    ]}]})
+    if old_member is not None:
+        plan = plan.replace(old_member, repeated_member, 1)
+    plan_file = directory / "validation-plan.json"
+    plan_file.write_text(plan, encoding="utf-8")
+    dump(directory / "run-log.json", {"runs": [{"run_id": "r1"}]})
+    dump(directory / "validation-results.json", {
+        "complete": True, "baseline_status": "compared", "unresolved_blockers": [],
+        "runs": [{"run_id": "r1", "executed": True, "result_locator": "results/r1.csv"}],
+    })
+    before = plan_file.read_bytes()
+    args.phase = "R"
+    assert forge.command_gate(args) == (2 if key else 0)
+    result = json.loads((work / "audit/gate-r.json").read_text(encoding="utf-8"))
+    assert result["passed"] == (key is None)
+    if key:
+        assert any("03-revalidation/validation-plan.json" in item
+                   and f"duplicate JSON member {key!r}" in item for item in result["errors"])
+    assert plan_file.read_bytes() == before
+
+
 @pytest.mark.parametrize(("case", "expected"), [
     ("valid", None),
     ("missing_log", "missing: 03-revalidation/run-log.json"),

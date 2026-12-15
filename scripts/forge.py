@@ -16,6 +16,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -187,8 +188,8 @@ def write_json(path: Path, payload: object) -> None:
             os.unlink(tmp_name)
 
 
-def read_json(path: Path) -> object:
-    return json.loads(path.read_text(encoding="utf-8"))
+def read_json(path: Path, *, object_pairs_hook=None) -> object:
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=object_pairs_hook)
 
 
 def inside(root: Path, candidate: Path) -> bool:
@@ -492,13 +493,22 @@ def command_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def gate_artifact_object(pairs: list[tuple[str, object]]) -> dict:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        counts = Counter(name for name, _ in pairs)
+        repeated = next(name for name, count in counts.items() if count > 1)
+        raise ValueError(f"duplicate JSON member {repeated!r}")
+    return obj
+
+
 def load_required(root: Path, rel: str, errors: list[str]) -> dict:
     path = root / rel
     if not path.is_file():
         errors.append(f"missing: {rel}")
         return {}
     try:
-        data = read_json(path)
+        data = read_json(path, object_pairs_hook=gate_artifact_object)
     except Exception as exc:
         errors.append(f"invalid JSON: {rel}: {exc}")
         return {}
