@@ -73,7 +73,7 @@ Install a LaTeX distribution that provides `latexmk` or `pdflatex`. Until then, 
 
 This is intentional. `scripts/journals/fetch_template.py` does not pretend a bundled skeleton is an official publisher file. Replace the fallback with the current official template before submission.
 
-## `bibtexparser` import error
+## `bibtexparser` import error or missing `load`
 
 Install repository dependencies:
 
@@ -81,7 +81,10 @@ Install repository dependencies:
 pip install -r requirements.txt
 ```
 
-The test suite and citation validation require `bibtexparser`.
+The test suite and citation validation use the v1 BibTeX parser API. If `load` is
+missing, install the version range in `requirements.txt` in the project's own
+environment. The [upstream migration guide](https://bibtexparser.readthedocs.io/en/main/migrate.html)
+describes the incompatible v2 entry points and entry objects.
 
 ## Preservation checker fails after a legitimate bug fix
 

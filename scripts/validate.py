@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable
 import os
 import re
 import sys
@@ -114,8 +116,22 @@ def checker_placeholders(ms: dict):
     return ("fail" if findings else "pass"), findings, None
 
 
-def checker_citations(ms: dict, bib_keys: set):
-    findings = []
+def read_bib_keys(bib_path: str | os.PathLike | None) -> list[str]:
+    if not bib_path or not os.path.isfile(bib_path) or os.path.getsize(bib_path) == 0:
+        return []
+    import bibtexparser
+    with open(bib_path, encoding="utf-8") as f:
+        db = bibtexparser.load(f)
+    return [entry["ID"] for entry in db.entries if entry.get("ID")]
+
+
+def checker_citations(ms: dict, bib_keys: Iterable[str]):
+    counts = Counter(bib_keys)
+    findings = [Finding(f"bibdupe-{key}", "error",
+                        f"references 中的引用键 {key} 对应多个条目",
+                        location=key, code="CITE-DUPLICATE-KEY", expected="1",
+                        actual=str(count), requires_author=True)
+                for key, count in sorted(counts.items()) if count > 1]
     cited = set()
     for sec in ms.get("sections", []):
         for b in sec.get("blocks", []):
@@ -124,17 +140,16 @@ def checker_citations(ms: dict, bib_keys: set):
             for m in re.findall(r"\\cite\{([^}]*)\}", b.get("text", "") or ""):
                 cited.update(k.strip() for k in m.split(","))
     for c in cited:
-        if bib_keys and c not in bib_keys:
+        if counts and c not in counts:
             findings.append(Finding(f"cite-{c}", "error",
                                      f"正文引用 \\cite{{{c}}} 不在 references 中",
                                      location=c, suggestion="补充 bib 条目或删除引用",
                                      auto_fixable=False, requires_author=True))
-    if bib_keys:
-        for k in bib_keys:
-            if k not in cited:
-                findings.append(Finding(f"bib-{k}", "warning",
-                                         f"references 中有未引用的条目 {k}",
-                                         location=k, auto_fixable=True))
+    for k in counts:
+        if k not in cited:
+            findings.append(Finding(f"bib-{k}", "warning",
+                                     f"references 中有未引用的条目 {k}",
+                                     location=k, auto_fixable=True))
     status = "fail" if any(f.severity == "error" for f in findings) else "pass"
     return status, findings, None
 
@@ -193,12 +208,7 @@ def run(manuscript_path: str, workdir: str, bib_path: str = None,
         constraints: dict = None, round_no: int = 1, target_journal: str = None) -> str:
     logger = AuditLogger(workdir)
     ms = load_json(manuscript_path)
-    bib_keys = set()
-    if bib_path and os.path.isfile(bib_path) and os.path.getsize(bib_path) > 0:
-        import bibtexparser
-        with open(bib_path, encoding="utf-8") as f:
-            db = bibtexparser.load(f)
-        bib_keys = {e.get("ID") for e in db.entries if e.get("ID")}
+    bib_keys = read_bib_keys(bib_path)
 
     target_lang = ms.get("meta", {}).get("target_language", "en")
     checkers = []

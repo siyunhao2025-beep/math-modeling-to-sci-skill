@@ -40,15 +40,5 @@ def write_checker_result(name: str, status: str, findings, skip, out: str) -> in
     return 2 if any((f.to_dict() if hasattr(f, "to_dict") else f).get("severity") == "error" for f in findings) else 0
 
 
-def bib_keys(build: str) -> set[str]:
-    bib = os.path.join(build, "references.bib")
-    if not os.path.isfile(bib) or os.path.getsize(bib) == 0:
-        return set()
-    import bibtexparser
-    with open(bib, encoding="utf-8") as f:
-        db = bibtexparser.load(f)
-    return {e.get("ID") for e in db.entries if e.get("ID")}
-
-
 def validation_module():
     return load_flat_module("validate")
