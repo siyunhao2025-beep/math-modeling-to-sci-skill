@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from _validation_cli import bib_keys, manuscript_for_build, validation_module, write_checker_result  # noqa: E402
+from _validation_cli import manuscript_for_build, validation_module, write_checker_result  # noqa: E402
 
 
 def main() -> int:
@@ -19,7 +19,9 @@ def main() -> int:
     args = ap.parse_args()
     _, manuscript = manuscript_for_build(args.build)
     mod = validation_module()
-    status, findings, skip = mod.checker_citations(manuscript, bib_keys(args.build))
+    status, findings, skip = mod.checker_citations(
+        manuscript, mod.read_bib_keys(Path(args.build) / "references.bib"),
+    )
     if args.verify_doi:
         skip = (skip + "; " if skip else "") + (
             "DOI network verification is not performed by this deterministic wrapper; "
